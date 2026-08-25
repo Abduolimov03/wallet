@@ -20,7 +20,7 @@ class TransactionSerializer(serializers.ModelSerializer):
             'transaction_type', 'amount', 'currency', 'merchant_name', 'description',
             'occurred_at', 'source', 'is_auto_categorized', 'needs_review', 'created_at',
         ]
-        read_only_fields = ['id', 'source', 'is_auto_categorized', 'needs_review', 'created_at']
+        read_only_fields = ['id', 'currency', 'source', 'is_auto_categorized', 'needs_review', 'created_at']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -30,6 +30,11 @@ class TransactionSerializer(serializers.ModelSerializer):
             self.fields['category'].queryset = Category.objects.filter(
                 Q(user=request.user) | Q(user__isnull=True)
             )
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Summa musbat bo'lishi kerak.")
+        return value
 
     def validate(self, attrs):
         if self.instance is not None:
@@ -51,7 +56,6 @@ class TransactionSerializer(serializers.ModelSerializer):
             category=validated_data['category'],
             transaction_type=validated_data['transaction_type'],
             amount=validated_data['amount'],
-            currency=validated_data.get('currency', 'UZS'),
             merchant_name=validated_data.get('merchant_name', ''),
             description=validated_data.get('description', ''),
             occurred_at=validated_data['occurred_at'],

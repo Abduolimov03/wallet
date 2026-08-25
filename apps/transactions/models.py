@@ -1,6 +1,8 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 
 
@@ -21,7 +23,9 @@ class Transaction(models.Model):
     category = models.ForeignKey('categories.Category', on_delete=models.PROTECT, related_name='transactions')
 
     transaction_type = models.CharField(max_length=10, choices=TransactionType.choices)
-    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    amount = models.DecimalField(
+        max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))],
+    )
     currency = models.CharField(max_length=3, default='UZS')
     merchant_name = models.CharField(max_length=150, blank=True)
     description = models.CharField(max_length=255, blank=True)
@@ -61,6 +65,10 @@ class Transaction(models.Model):
                 fields=['user', 'sms_hash'],
                 name='uniq_user_sms_hash',
                 condition=models.Q(sms_hash__isnull=False),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name='transaction_amount_positive',
             ),
         ]
 

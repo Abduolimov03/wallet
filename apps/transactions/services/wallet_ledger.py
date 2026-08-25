@@ -17,10 +17,14 @@ def _signed_delta(transaction_type, amount, sign=1):
 
 def record_transaction(
     *, user, wallet, category, transaction_type, amount, occurred_at, source,
-    currency='UZS', merchant_name='', description='', raw_sms_text='', sms_hash=None,
+    merchant_name='', description='', raw_sms_text='', sms_hash=None,
     balance_after=None, is_auto_categorized=False, needs_review=False,
 ):
-    """Tranzaksiyani yozadi va hamyon balansini bitta atomik amalda yangilaydi."""
+    """Tranzaksiyani yozadi va hamyon balansini bitta atomik amalda yangilaydi.
+
+    Valyuta har doim hamyonning o'zidan olinadi (currency parametri qabul qilinmaydi) —
+    aks holda tranzaksiya boshqa valyutada bo'lib, konversiyasiz balansga qo'shilib ketishi mumkin.
+    """
     with transaction.atomic():
         if sms_hash:
             existing = Transaction.objects.filter(user=user, sms_hash=sms_hash).first()
@@ -30,14 +34,18 @@ def record_transaction(
         locked_wallet = Wallet.objects.select_for_update().get(pk=wallet.pk)
 
         try:
-            txn = Transaction.objects.create(
-                user=user, wallet=locked_wallet, category=category,
-                transaction_type=transaction_type, amount=amount, currency=currency,
-                merchant_name=merchant_name, description=description, occurred_at=occurred_at,
-                source=source, raw_sms_text=raw_sms_text, sms_hash=sms_hash,
-                balance_after=balance_after, is_auto_categorized=is_auto_categorized,
-                needs_review=needs_review,
-            )
+            # Ichki atomic() — savepoint yaratadi, shunda IntegrityError (masalan
+            # sms_hash poyga holatida takrorlansa) faqat shu savepoint'gacha qaytaradi
+            # va tashqi tranzaksiya (pastdagi qayta qidiruv so'rovi bilan) buzilmay qoladi.
+            with transaction.atomic():
+                txn = Transaction.objects.create(
+                    user=user, wallet=locked_wallet, category=category,
+                    transaction_type=transaction_type, amount=amount, currency=locked_wallet.currency,
+                    merchant_name=merchant_name, description=description, occurred_at=occurred_at,
+                    source=source, raw_sms_text=raw_sms_text, sms_hash=sms_hash,
+                    balance_after=balance_after, is_auto_categorized=is_auto_categorized,
+                    needs_review=needs_review,
+                )
         except IntegrityError as exc:
             existing = Transaction.objects.filter(user=user, sms_hash=sms_hash).first()
             if existing:

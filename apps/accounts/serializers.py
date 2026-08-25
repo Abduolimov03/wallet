@@ -12,6 +12,10 @@ class VerifyOTPSerializer(serializers.Serializer):
     code = serializers.CharField(min_length=4, max_length=6)
 
 
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
+
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

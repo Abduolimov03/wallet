@@ -54,13 +54,14 @@ def _resolve_wallet(user, wallet_id, parsed):
         wallet = Wallet.objects.filter(user=user, wallet_type=parsed.provider, is_active=True).first()
         if wallet:
             return wallet
-        # Fon jarayonida foydalanuvchidan so'ramasdan, mos hamyonni avtomatik yaratamiz
-        return Wallet.objects.create(
-            user=user,
-            name='Click hamyon' if parsed.provider == Wallet.WalletType.CLICK else 'Payme hamyon',
-            wallet_type=parsed.provider,
-            balance=0,
+        # Fon jarayonida foydalanuvchidan so'ramasdan, mos hamyonni avtomatik yaratamiz.
+        # get_or_create — bir vaqtda kelgan ikkita auto-parse so'rovi bir xil provayder uchun
+        # ikkita alohida hamyon yaratib qo'yishining oldini oladi.
+        wallet, _ = Wallet.objects.get_or_create(
+            user=user, wallet_type=parsed.provider, is_active=True,
+            defaults={'name': 'Click hamyon' if parsed.provider == Wallet.WalletType.CLICK else 'Payme hamyon'},
         )
+        return wallet
 
     return Wallet.objects.filter(user=user, is_default=True, is_active=True).first()
 

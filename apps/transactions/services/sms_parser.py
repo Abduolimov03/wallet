@@ -58,6 +58,12 @@ class ParsedSMS:
     is_merchant_confident: bool
 
 
+# Transaction.amount: max_digits=14, decimal_places=2 -> eng ko'p 12 xonali butun qism.
+# Shundan katta qiymat bazaga yozilganda DataError (numeric field overflow) bilan qulaydi,
+# shuning uchun bu chegara manba nuqtasida (parsing bosqichida) tekshiriladi.
+MAX_PARSEABLE_AMOUNT = Decimal(10) ** 12
+
+
 def normalize_amount(raw: str) -> Decimal:
     # oddiy va uzilmas bo'shliqlarni, minglik ajratuvchi sifatida ishlatiladigan apostrofni tozalaymiz
     cleaned = re.sub(r"[\s\u00a0\u202f']", '', raw.strip())
@@ -70,9 +76,12 @@ def normalize_amount(raw: str) -> Decimal:
         integer_part, _, frac = cleaned.partition(',')
         cleaned = f"{integer_part}.{frac}" if len(frac) == 2 else cleaned.replace(',', '')
     try:
-        return Decimal(cleaned)
+        value = Decimal(cleaned)
     except InvalidOperation:
         return None
+    if value >= MAX_PARSEABLE_AMOUNT:
+        return None
+    return value
 
 
 def detect_provider(text: str, sender: str = '') -> str:
@@ -81,7 +90,16 @@ def detect_provider(text: str, sender: str = '') -> str:
     for provider, markers in settings.SMS_PROVIDER_SENDERS.items():
         for marker in markers:
             marker_norm = marker.strip().upper()
-            if marker_norm and (marker_norm == sender_norm or marker_norm in text_upper):
+            if not marker_norm:
+                continue
+            if marker_norm == sender_norm:
+                return provider
+            # Raqamli markerlar (jo'natuvchi raqami, masalan '2800') faqat aniq 'sender'
+            # maydoni bilan solishtiriladi. Matn ichida erkin qidirilsa, masalan maskalangan
+            # karta oxiri "*2800" ham shu raqamni o'z ichiga oladi va provayderni
+            # noto'g'ri aniqlashga olib keladi. Brend nomlari ("Click", "Payme") esa xabar
+            # matnida erkin qidirilishi xavfsiz — tasodifan mos kelish ehtimoli past.
+            if not marker_norm.isdigit() and marker_norm in text_upper:
                 return provider
     return 'unknown'
 
@@ -98,6 +116,20 @@ def _first_match(patterns, text, group):
         match = pattern.search(text)
         if match:
             value = match.group(group).strip(" .,—-")
+            if value:
+                return value
+    return None
+
+
+def _first_amount_match(text, exclude_span=None):
+    """Birinchi summa+valyuta moslashuvini qaytaradi, lekin balans yorlig'i egallagan
+    span bilan kesishgan moslashuvlarni o'tkazib yuboradi (masalan "Balans: 1 245 000 so'm"
+    matnda summadan OLDIN kelsa, u summa deb noto'g'ri qabul qilinmasligi uchun)."""
+    for pattern in AMOUNT_PATTERNS:
+        for match in pattern.finditer(text):
+            if exclude_span and match.start() < exclude_span[1] and match.end() > exclude_span[0]:
+                continue
+            value = match.group('amount').strip(" .,—-")
             if value:
                 return value
     return None
@@ -124,15 +156,23 @@ def parse_sms(text: str, sender: str = '') -> Optional[ParsedSMS]:
 
     provider = detect_provider(text, sender)
 
-    raw_amount = _first_match(AMOUNT_PATTERNS, text, 'amount')
+    balance_match = None
+    for pattern in BALANCE_PATTERNS:
+        balance_match = pattern.search(text)
+        if balance_match:
+            break
+
+    raw_amount = _first_amount_match(text, exclude_span=balance_match.span() if balance_match else None)
     if raw_amount is None:
         return None
     amount = normalize_amount(raw_amount)
     if amount is None or amount <= 0:
         return None
 
-    raw_balance = _first_match(BALANCE_PATTERNS, text, 'balance')
-    balance_after = normalize_amount(raw_balance) if raw_balance else None
+    balance_after = None
+    if balance_match:
+        raw_balance = balance_match.group('balance').strip(" .,—-")
+        balance_after = normalize_amount(raw_balance) if raw_balance else None
 
     card_last_four = _first_match(CARD_PATTERNS, text, 'card')
     merchant_name, is_merchant_confident = _extract_merchant(text)

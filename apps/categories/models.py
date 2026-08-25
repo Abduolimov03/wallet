@@ -27,7 +27,11 @@ class Category(models.Model):
         verbose_name = 'Kategoriya'
         verbose_name_plural = 'Kategoriyalar'
         constraints = [
-            models.UniqueConstraint(fields=['user', 'name', 'category_type'], name='uniq_user_category_name'),
+            # nulls_distinct=False: user=NULL (tizim kategoriyalari) uchun ham nom+tur takrorlanmasligi
+            # standart SQL xatti-harakati (NULL != NULL) bo'yicha emas, haqiqatda ta'minlanadi.
+            models.UniqueConstraint(
+                fields=['user', 'name', 'category_type'], name='uniq_user_category_name', nulls_distinct=False,
+            ),
         ]
         indexes = [models.Index(fields=['user', 'category_type'])]
 

@@ -30,8 +30,10 @@ def categorize(merchant_name: str, transaction_type: str, user=None):
     if normalized:
         rules = MerchantCategoryRule.objects.filter(is_active=True).select_related('category').order_by('-priority')
         for rule in rules:
-            if rule.keyword in normalized or normalized in rule.keyword:
-                if rule.category.category_type == transaction_type:
-                    return rule.category, True
+            # Faqat bitta yo'nalish: qoida kalit so'zi ajratilgan brend ichida bo'lishi kerak.
+            # Teskari tekshiruv (normalized in rule.keyword) qisqa, tasodifiy bo'lak ("YA") ni
+            # uzun kalit so'zga ("YANDEX") noto'g'ri mos deb hisoblardi.
+            if rule.keyword in normalized and rule.category.category_type == transaction_type:
+                return rule.category, True
 
     return _fallback_category(transaction_type), False

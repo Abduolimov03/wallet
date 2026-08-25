@@ -75,6 +75,16 @@ DATABASES['default']['ATOMIC_REQUESTS'] = True
 DATABASES['default']['CONN_MAX_AGE'] = 60
 
 
+# --- Cache (throttling va OTP hisoblagichlari uchun) ------------------------
+# Standart holatda LocMemCache — bitta process ichida ishlaydi, LEKIN bir nechta
+# gunicorn/uwsgi worker yoki serverga tarqatilganda throttle/OTP limitlari umumiy
+# bo'lmaydi. Production'da CACHE_URL='rediscache://host:6379/1' o'rnating (redis
+# paketi requirements.txt'da bor) — shunda limitlar barcha workerlar orasida umumiy bo'ladi.
+CACHES = {
+    'default': env.cache('CACHE_URL', default='locmemcache://'),
+}
+
+
 # --- Auth ----------------------------------------------------------------
 AUTH_USER_MODEL = 'accounts.User'
 
@@ -165,6 +175,10 @@ SMS_PROVIDER_BACKEND = env('SMS_PROVIDER_BACKEND', default='apps.accounts.servic
 OTP_CODE_LENGTH = 6
 OTP_TTL_SECONDS = 300
 OTP_MAX_ATTEMPTS = 5
+# Telefon raqamiga bog'liq (IP'dan mustaqil) OTP so'rov cheklovi — bir nechta IP'dan
+# bitta raqamga qarshi tarqoq hujumni to'xtatadi (ScopedRateThrottle faqat IP bo'yicha cheklaydi).
+OTP_PHONE_REQUEST_LIMIT = 5
+OTP_PHONE_REQUEST_WINDOW_SECONDS = 3600
 
 # Click/Payme jo'natuvchi raqamlari -> provider aniqlash uchun (moslashuvchan, .env orqali sozlanadi)
 SMS_PROVIDER_SENDERS = {

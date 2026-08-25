@@ -53,8 +53,12 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
       "card_last_four": "1234",
       "balance": "1220000.00",
       "currency": "UZS",
+      "color": "#4C6FFF",
+      "icon": "wallet",
       "is_default": false,
-      "is_active": true
+      "is_active": true,
+      "created_at": "2026-08-25T21:47:50.081735+05:00",
+      "updated_at": "2026-08-25T21:48:59.874562+05:00"
     },
     "category": "547b1bdf-a507-4066-91fb-ad54136a8b10",
     "category_detail": {
@@ -63,7 +67,9 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
       "category_type": "expense",
       "icon": "coffee",
       "color": "#FF9500",
-      "is_system": true
+      "is_system": true,
+      "is_mine": false,
+      "created_at": "2026-08-25T21:48:46.672924+05:00"
     },
     "transaction_type": "expense",
     "amount": "25000.00",

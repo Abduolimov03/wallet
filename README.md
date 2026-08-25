@@ -50,6 +50,7 @@ docs/
 | `POST /api/v1/auth/otp/request/` | Telefon raqamga OTP yuborish |
 | `POST /api/v1/auth/otp/verify/` | OTP tasdiqlash → JWT access/refresh |
 | `POST /api/v1/auth/token/refresh/` | Access tokenni yangilash |
+| `POST /api/v1/auth/logout/` | Refresh tokenni bekor qilish (blacklist) |
 | `GET/PATCH /api/v1/auth/me/` | O'z profili |
 | `GET/POST/PATCH/DELETE /api/v1/wallets/` | Hamyonlar |
 | `GET/POST/PATCH/DELETE /api/v1/categories/` | Kategoriyalar |
